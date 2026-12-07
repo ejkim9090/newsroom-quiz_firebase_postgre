@@ -158,7 +158,7 @@ flowchart LR
 
 ## 4. 데이터베이스설계서
 
-PostgreSQL · Drizzle ORM (`src/db/schema.ts`) · 테이블 9개
+PostgreSQL · Drizzle ORM (`src/db/schema.ts`) · 테이블 9개 · 바로 실행할 수 있는 SQL은 [`db/schema.sql`](db/schema.sql)
 
 ### 4-1. ERD
 
@@ -455,7 +455,8 @@ flowchart LR
 
 ```bash
 npm install
-npx drizzle-kit push --config src/db/drizzle.config.ts   # 테이블 생성
+psql -h <SQL_HOST> -U <SQL_USER> -d <SQL_DB_NAME> -f db/schema.sql   # 테이블 생성
+# 또는 npx drizzle-kit push --config src/db/drizzle.config.ts
 npm run dev                                             # http://localhost:3000
 ```
 
