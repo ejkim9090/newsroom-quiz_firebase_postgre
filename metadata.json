@@ -1,0 +1,8 @@
+{
+  "name": "편집국 퀴즈 배틀 SQL",
+  "description": "데이터 분석 수업을 듣는 비전공 학생들을 위한 신문사 편집국 콘셉트의 누적 복습 퀴즈, 오답 노트, 실습 갤러리, 게시판, 포인트 랭킹 앱",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
