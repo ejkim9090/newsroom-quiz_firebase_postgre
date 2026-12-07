@@ -11,6 +11,7 @@
 | 로그인 | **Firebase Authentication** (Google 로그인) — Firestore는 사용하지 않음 |
 | 배포 | Google Cloud Run (AI Studio Publish 또는 직접 배포) |
 | 만든 도구 | Google AI Studio Build |
+| 배포 주소 | https://newsroom-quiz-sql-558850642236.asia-northeast3.run.app |
 
 ---
 
@@ -460,14 +461,40 @@ psql -h <SQL_HOST> -U <SQL_USER> -d <SQL_DB_NAME> -f db/schema.sql   # 테이블
 npm run dev                                             # http://localhost:3000
 ```
 
-### 8-3. 배포 (Cloud Run)
+### 8-3. 배포 (Cloud Run + Cloud SQL) — 실제 사용한 명령
+
+Cloud Shell(GCP 콘솔 오른쪽 위 `>_`)에서 실행했습니다.
 
 ```bash
-npm run build                       # dist/ 생성
-# Cloud Run 배포 (NODE_ENV=production 이면 dist/를 서빙)
-gcloud run deploy newsroom-quiz-sql --source . --region asia-southeast1 \
-  --set-env-vars NODE_ENV=production,SQL_DB_NAME=...,SQL_USER=... \
-  --add-cloudsql-instances 프로젝트:리전:인스턴스
+# ① Cloud SQL (서울, 최소 사양)
+gcloud sql instances create newsroom-quiz-db --database-version=POSTGRES_16 \
+  --edition=ENTERPRISE --tier=db-f1-micro --region=asia-northeast3 --storage-size=10 --no-backup
+
+# ② DB · 앱 계정 · 비밀번호(무작위 생성 → Secret Manager 보관, 화면에 표시 안 함)
+gcloud sql databases create newsroom --instance=newsroom-quiz-db
+PW=$(openssl rand -base64 30 | tr -dc 'A-Za-z0-9' | head -c 24)
+gcloud sql users create newsroom_app --instance=newsroom-quiz-db --password="$PW"
+printf %s "$PW" | gcloud secrets create newsroom-sql-password --data-file=-
+
+# ③ 테이블 생성 (Cloud SQL Proxy로 접속)
+cloud-sql-proxy 프로젝트ID:asia-northeast3:newsroom-quiz-db --port 5433 &
+PGPASSWORD=$(gcloud secrets versions access latest --secret=newsroom-sql-password) \
+  psql -h 127.0.0.1 -p 5433 -U newsroom_app -d newsroom -f db/schema.sql
+
+# ④ 실행 계정 권한: Cloud SQL 접속 + 비밀 읽기
+#    roles/cloudsql.client, roles/secretmanager.secretAccessor
+
+# ⑤ Cloud Run 배포 (소스 → 자동 빌드)
+C=프로젝트ID:asia-northeast3:newsroom-quiz-db
+gcloud run deploy newsroom-quiz-sql --source . --region asia-northeast3 \
+  --allow-unauthenticated --max-instances 1 --add-cloudsql-instances $C \
+  --set-env-vars NODE_ENV=production,SQL_HOST=/cloudsql/$C,SQL_USER=newsroom_app,SQL_DB_NAME=newsroom \
+  --set-secrets SQL_PASSWORD=newsroom-sql-password:latest
 ```
+
+⑥ Firebase 콘솔 → Authentication → 설정 → **승인된 도메인**에 Cloud Run 주소(`…run.app`)를 추가해야 Google 로그인이 됩니다.
+
+> 💰 비용: Cloud SQL `db-f1-micro`는 켜져 있는 동안 계속 과금됩니다. 수업이 끝나면
+> `gcloud sql instances delete newsroom-quiz-db` 로 삭제하세요.
 
 > 관리자 계정은 `src/db/users.ts`의 `ADMIN_EMAIL`에서 바꿀 수 있습니다.
